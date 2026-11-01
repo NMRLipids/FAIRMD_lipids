@@ -139,7 +139,7 @@ Returns error codes:
     info_yaml = {}
 
     # open input file for reading and writing
-    with open(input_path) as yaml_file:
+    with open(input_path, encoding="utf-8") as yaml_file:
         info_yaml = yaml.load(
             yaml_file,
             Loader=yaml.FullLoader,  # noqa: S506
@@ -614,7 +614,7 @@ Returns error codes:
     # dictionary saved in yaml format
     outfile_dict = os.path.join(dir_tmp, "README.yaml")
     with open(outfile_dict, "w") as f:
-        yaml.dump(sim.readme, f, sort_keys=False, allow_unicode=True)
+        yaml.dump(sim.to_readme(), f, sort_keys=False, allow_unicode=True)
     logger.info(f"Databank README was saved to '{outfile_dict}'")
 
     # Try to create final directory

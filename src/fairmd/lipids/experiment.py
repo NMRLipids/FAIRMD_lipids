@@ -11,6 +11,7 @@ and :class:`FFExperiment` for form factor data.
 import json
 import os
 import typing
+import warnings
 from abc import abstractmethod
 from typing import Any, Literal
 
@@ -18,15 +19,15 @@ import numpy as np
 import yaml
 
 from fairmd.lipids import FMDL_EXP_PATH
-from fairmd.lipids._base import CollectionSingleton, SampleComposition
-from fairmd.lipids.molecules import Lipid, NonLipid
+from fairmd.lipids._base import CollectionSingleton, MetadataProvider, SampleComposition
+from fairmd.lipids.molecules import Lipid, NonLipid, solubles_set
 
 
 class ExperimentError(Exception):
     """Experiment-related exception"""
 
 
-class Experiment(SampleComposition):
+class Experiment(SampleComposition, MetadataProvider):
     """Abstract base class representing an experimental dataset in the databank.
 
     Implements important methods from :class:`SampleComposition`: :meth:`get_hydration`,
@@ -55,7 +56,7 @@ class Experiment(SampleComposition):
         self._metadata = {}
         meta_path = os.path.join(self.path, "README.yaml")
         if os.path.isfile(meta_path):
-            with open(meta_path) as yaml_file:
+            with open(meta_path, encoding="utf-8") as yaml_file:
                 self._metadata = yaml.load(yaml_file, Loader=yaml.FullLoader)
             # remove None entries
             _keys_to_check = list(self._metadata.keys())
@@ -67,14 +68,14 @@ class Experiment(SampleComposition):
             raise FileNotFoundError(msg)
 
     @property
-    def metadata(self) -> dict:
-        """Access the experiment's metadata."""
+    def _stored_metadata(self) -> dict:
+        """The README as loaded, compact block included. For use inside the class only."""
         if self._metadata is None:
             self._populate_meta_data()
         return self._metadata
 
     def __getitem__(self, key: str):
-        return self.metadata[key]
+        return self._metadata_item(key)
 
     def __repr__(self):
         return f"{type(self).__name__}(id='{self.exp_id}')"
@@ -87,7 +88,7 @@ class Experiment(SampleComposition):
 
     @property
     def readme(self) -> dict:
-        """Provides access to the experiment's metadata (for backward compatibility)."""
+        """Provides access to the experiment's metadata (for backward compatibility); same as :attr:`metadata`."""
         return self.metadata
 
     @property
@@ -114,47 +115,86 @@ class Experiment(SampleComposition):
     def exptype(self) -> str:
         """The type of the experiment."""
 
+    @property
+    @abstractmethod
+    def full_hydration(self) -> float:
+        """Water molecules per lipid used for the legacy full-hydration sentinel."""
+
     @classmethod
     def target_folder(cls) -> str:
         """Get target folder name for the experiment type."""
         msg = "This method should be implemented in subclasses."
         raise NotImplementedError(msg)
 
+    @classmethod
+    def bioschema_template_dir(cls) -> str:
+        """Experiments inherit the template in their type's folder, e.g. ``experiments/OrderParameters``."""
+        return os.path.join(FMDL_EXP_PATH, cls.target_folder())
+
     # Implementation of SampleComposition interface
 
     def _initialize_content(self) -> None:
         null_concentration_threshold = 1e-7  # 0.1 uM
         self._content = {}
-        for k in self.metadata["MOLAR_FRACTIONS"]:
+        membrane_composition = self._stored_metadata.get(
+            "MEMBRANE_COMPOSITION", self._stored_metadata.get("MOLAR_FRACTIONS", {})
+        )
+        for k in membrane_composition:
             lip = Lipid(k)
             lip.register_mapping()
             self._content[k] = lip
-        for k, v in self.metadata.get("ION_CONCENTRATIONS", {}).items():
+        solution_composition = self._stored_metadata.get(
+            "SOLUTION_COMPOSITION", self._stored_metadata.get("ION_CONCENTRATIONS", {})
+        )
+        for k, v in solution_composition.items():
             if np.abs(float(v)) < null_concentration_threshold:
                 continue
             self._content[k] = NonLipid(k)
-        for k in self.metadata.get("COUNTER_IONS", {}):
+        for k in self._stored_metadata.get("COUNTER_IONS", {}):
             if k not in self._content:
                 self._content[k] = NonLipid(k)
 
     def get_hydration(self, basis: typing.Literal["number", "mass"] = "number") -> float:
         if basis == "mass":
-            return float(self.metadata["TOTAL_HYDRATION"])
+            return float(self._stored_metadata["TOTAL_HYDRATION"])
         if basis == "number":
-            tlc = self.metadata["TOTAL_LIPID_CONCENTRATION"]
-            if tlc == "full hydration":
-                return 70
-            return 55.5 / float(tlc)  # water per lipid from outdated field
+            # TODO: This is a deprecated field. We will remove it completely in future
+            if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
+                tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                if tlc == "full hydration":
+                    warnings.warn(
+                        "Legacy 'full hydration' metadata is interpreted as "
+                        f"{self.full_hydration} water molecules per lipid.",
+                        stacklevel=2,
+                    )
+                    return self.full_hydration
+                return 55.5 / float(tlc)
+            water_mass_fraction = float(self._stored_metadata["TOTAL_HYDRATION"]) / 100
+            ions_sum_mass_fraction = sum(list(self.solution_composition(basis="mass").values())) / 100
+            lipid_weighted_mol_mass = sum(
+                fraction * float(self._content[name].metadata["bioschema_properties"]["molecularWeight"])
+                for name, fraction in self.membrane_composition(basis="molar").items()
+            )
+            water_mass = float(solubles_set.get("SOL").metadata["NMRlipids"]["mass"])
+            return (
+                water_mass_fraction
+                * (1 - ions_sum_mass_fraction)
+                / (1 - ions_sum_mass_fraction - water_mass_fraction)
+                * (lipid_weighted_mol_mass / water_mass)
+            )
         msg = "Basis must be 'molar' or 'mass'"
         raise ValueError(msg)
 
     def membrane_composition(self, basis: typing.Literal["molar", "mass"] = "molar") -> dict[str, float]:
+        molar_fractions = self._stored_metadata.get(
+            "MEMBRANE_COMPOSITION", self._stored_metadata.get("MOLAR_FRACTIONS", {})
+        )
         if basis == "molar":
-            return self.metadata["MOLAR_FRACTIONS"]
+            return molar_fractions
         if basis == "mass":
             comp: dict[str, float] = {}
             total_mass = 0.0
-            for k, v in self.metadata["MOLAR_FRACTIONS"].items():
+            for k, v in molar_fractions.items():
                 mol: Lipid = self._content[k]
                 mw = float(mol.metadata["bioschema_properties"]["molecularWeight"])
                 comp[k] = v * mw
@@ -168,20 +208,52 @@ class Experiment(SampleComposition):
     def solution_composition(self, basis="molar"):
         if basis == "molar":
             concs = {}
-            _tlc = 55.5 / self.get_hydration("number")
-            for k, v in self.metadata.get("ION_CONCENTRATIONS", {}).items():
+            # NOTE: if SOLUTION_COMPOSITION is set, we prioretize it
+            if "SOLUTION_COMPOSITION" in self._stored_metadata:
+                # use the dilute-solution approximation (1 L ~= 1000 g), so
+                for k, v in self._stored_metadata["SOLUTION_COMPOSITION"].items():
+                    if k not in self.solubles:
+                        continue
+                    molar_mass = float(self.solubles[k].metadata["NMRlipids"]["mass"])
+                    concs[k] = float(v) * 10 / molar_mass
+                return concs
+            for k, v in self._stored_metadata.get("ION_CONCENTRATIONS", {}).items():
                 if k not in self.solubles:
                     continue
                 concs[k] = float(v)
-            for k, v in self.metadata.get("COUNTER_IONS", {}).items():
+            # NOTE: COUNTER_IONS is deprecated field and requires deprecated TOTAL_LIPID_CONCENTRATION
+            for k, v in self._stored_metadata.get("COUNTER_IONS", {}).items():
                 if k not in concs:
                     concs[k] = 0.0
-                concs[k] += _tlc * self.membrane_composition("molar")[v]
+                if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
+                    _tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                    if _tlc == "full hydration":
+                        warnings.warn(
+                            "Legacy 'full hydration' metadata is interpreted as "
+                            f"{self.full_hydration} water molecules per lipid.",
+                            stacklevel=2,
+                        )
+                        _wpl = self.full_hydration
+                        _tlc = 55.5 / float(_wpl)
+                    concs[k] = _tlc * self.membrane_composition("molar")[v]
+                else:
+                    msg = "TOTAL_LIPID_CONCENTRATION is required if deprecated fields are used"
+                    raise ValueError(msg)
             return concs
         if basis == "mass":
-            msg = "Mass basis for solution composition is not implemented yet"
-            raise NotImplementedError(msg)
-        msg = "Basis must be 'molar' or 'mass' (not implemented yet)"
+            if "SOLUTION_COMPOSITION" in self._stored_metadata:
+                return self._stored_metadata["SOLUTION_COMPOSITION"]
+            if "ION_CONCENTRATIONS" in self._stored_metadata or "COUNTER_IONS" in self._stored_metadata:
+                # use molar metadata and convert to masses using dilute-solution approx
+                molar_composition = self.solution_composition(basis="molar")
+                mass_composition = {}
+                for k, concentration in molar_composition.items():
+                    molar_mass = float(self.solubles[k].metadata["NMRlipids"]["mass"])
+                    mass_composition[k] = float(concentration) * molar_mass / 10
+                return mass_composition
+            # A missing solution composition denotes pure water
+            return {}
+        msg = "Basis must be 'molar' or 'mass'"
         raise ValueError(msg)
 
 
@@ -196,6 +268,11 @@ class OPExperiment(Experiment):
 
     DEFAULT_ERROR = 0.02
     """Default error value to use when it is not provided"""
+
+    @property
+    def full_hydration(self) -> float:
+        """Water molecules per lipid for legacy full-hydration metadata."""
+        return 50
 
     @property
     def data(self) -> dict:
@@ -244,6 +321,12 @@ class FFExperiment(Experiment):
 
     :meth:`verify_data` is not currently implemented for FF.
     """
+
+    @property
+    def full_hydration(self) -> float:
+        """Water molecules per lipid corresponding to 98 mass percent water."""
+        water_mass = float(solubles_set.get("SOL").metadata["NMRlipids"]["mass"])
+        return 0.98 / 0.02 * 700 / water_mass
 
     @property
     def data(self) -> dict:

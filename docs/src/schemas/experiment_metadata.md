@@ -12,7 +12,7 @@
 | DATE | Date when the data was recorded or published |
 | TEMPERATURE | Temperature (K) of the experiment |
 | MEMBRANE_COMPOSITION | Dictionary of molar fractions of membrane phase |
-| SOLUTION_COMPOSITION | Dictionary of ion concentrations in the system |
+| SOLUTION_COMPOSITION | Dictionary of ion concentration in the water phase (in mass %) |
 | ADDITIONAL_MOLECULES| Dictionary of molecules which are not in the databank |
 | TOTAL_HYDRATION | Total hydration of the system (water mass %) |
 | PH | pH of the system |
@@ -139,8 +139,9 @@ SOLUTION_COMPOSITION:
   CLA: 0.24
   GLUCOSE: 0.1
 ```
-All the molecules should be registered in the [molecular inventory](molecule_record) in the ``solution`` subfolder.
-Do not provide whole salts! Only separated ions. Remember that the counterions of charged lipids are also part of the solution.
+All the molecules should be registered in the [molecular inventory](molecule_record) in the
+``solution`` subfolder. Do not provide whole salts! Only separated ions. Remember that the
+counterions of charged lipids are also part of the solution.
 
 8. **ADDITIONAL_MOLECULES**
 Dictionary of additional molecules in the format:
@@ -164,6 +165,7 @@ pH of the system (number or UNKNOWN)
 11. **PH_METHOD**  
 How the pH value is got: measured by pH electrode or indicator paper, measured by NMR, set by buffer.
 
+(reagentsources)=
 12. **REAGENT_SOURCES**  
 Which reagents are used for lipids -- should be specified for every lipid.
 
@@ -208,6 +210,12 @@ does not tell sibling entries apart. The fetched title is kept where it is true,
 `isPartOf.name`. Every composed title ends in a bracketed tag (first author and year) that keeps
 near-identical entries apart.
 
+The block a README stores leaves out everything its kind shares: the databank's licence, the EDAM
+keywords and technique term, and the measured variable are
+[inherited](bioschemainherit) from the template in `experiments/OrderParameters/` or
+`experiments/FormFactors/`. Its own `measurementTechnique` adds the CHMO term for the method. The
+example is such a stored block:
+
 ```yaml
 bioschema_properties:
   name: X-ray scattering form factor of a POPC bilayer at 303 K, 99% water (SAXS, ULV) [Kucerka
@@ -218,11 +226,6 @@ bioschema_properties:
     Values digitised into the NMRlipids Databank from https://doi.org/10.1016/j.bbamem.2011.07.022.
   sameAs: https://doi.org/10.1016/j.bbamem.2011.07.022
   datePublished: '2011-11'
-  license:
-    spdx: CC-BY-4.0
-    name: Creative Commons Attribution 4.0 International
-    url: https://spdx.org/licenses/CC-BY-4.0.html
-    sameAs: https://creativecommons.org/licenses/by/4.0/
   articleLicense:
     url: http://www.elsevier.com/open-access/userlicense/1.0/
     spdx: null
@@ -232,11 +235,6 @@ bioschema_properties:
   citation:
   - 10.1016/j.bbamem.2011.07.022
   keywords:
-  - '@type': DefinedTerm
-    name: X-ray diffraction
-    termCode: topic_2828
-    inDefinedTermSet: http://edamontology.org
-    url: http://edamontology.org/topic_2828
   - POPC
   measurementTechnique:
   - '@type': DefinedTerm
@@ -245,10 +243,6 @@ bioschema_properties:
     inDefinedTermSet: http://purl.obolibrary.org/obo/chmo.owl
     url: http://purl.obolibrary.org/obo/CHMO_0000204
   - X-ray scattering (SUV)
-  variableMeasured:
-  - '@type': PropertyValue
-    name: X-ray scattering form factor
-    unitText: A^-1
   distribution:
   - '@type': DataDownload
     name: POPC_ULV_20Cin0D_FormFactor.json
@@ -332,4 +326,3 @@ Number of frames collected for dataset.
 
 9. **SAMPLE_TYPE**
 'MLV', 'SUV', 'GUV', 'OS' (oriented sample), 'BIC'. The type of sample used, with definitions: MLV (multilamellar vesicles), SUV (small unilamellar vesicles), GUV (giant unilamellar vesicles), OS (oriented sample), BIC (bicelles).
-

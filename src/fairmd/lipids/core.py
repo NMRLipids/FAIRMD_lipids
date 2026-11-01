@@ -14,11 +14,12 @@ from typing import Any
 import yaml
 
 from fairmd.lipids import FMDL_SIMU_PATH
-from fairmd.lipids._base import CollectionSingleton, SampleComposition
+from fairmd.lipids._base import CollectionSingleton, MetadataProvider, SampleComposition
+from fairmd.lipids.bioschema_inheritance import compact_block, inherited_block
 from fairmd.lipids.molecules import Lipid, NonLipid, lipids_set, solubles_set
 
 
-class System(MutableMapping, SampleComposition):
+class System(MutableMapping, SampleComposition, MetadataProvider):
     """
     Main Databank single object.
 
@@ -42,13 +43,23 @@ class System(MutableMapping, SampleComposition):
         else:
             expect_type_msg = "Expected dict or Mapping"
             raise TypeError(expect_type_msg)
+        # Built from a resolved view -- System(dict(other)), say -- the block would
+        # hold the whole template, and to_readme() would write it back. Store it
+        # compact, as __setitem__ does.
+        if isinstance(self._store.get(self.BIOSCHEMA_KEY), dict):
+            self[self.BIOSCHEMA_KEY] = self._store[self.BIOSCHEMA_KEY]
 
         self._initialize_content()
 
     def __getitem__(self, key: str):  # noqa: ANN204
-        return self._store[key]
+        return self._metadata_item(key)
 
     def __setitem__(self, key: str, value) -> None:
+        if key == self.BIOSCHEMA_KEY and isinstance(value, dict):
+            # The public sees the resolved block, so that is what comes back in.
+            # Store it compact, as the README does: nothing inherited is kept.
+            # compact_block copies, so a frozen view comes in as a plain dict.
+            value = compact_block(value, inherited_block(self.bioschema_template_dir()))
         self._store[key] = value
 
     def __delitem__(self, key: str) -> None:
@@ -65,11 +76,24 @@ class System(MutableMapping, SampleComposition):
 
     @property
     def readme(self) -> dict:
-        """Get the README dictionary of the system in true dict format.
+        """Get the README dictionary of the system, its Bioschemas block resolved.
 
-        :return: dict-type README (dict)
+        The same as :attr:`metadata`: read-only at its top level, so set a value
+        with ``system[key] = value``. To write the README back, use
+        :meth:`to_readme`, which keeps the block compact.
+
+        :return: dict-type README (a read-only dict)
         """
+        return self.metadata
+
+    @property
+    def _stored_metadata(self) -> dict:
         return self._store
+
+    @classmethod
+    def bioschema_template_dir(cls) -> str:
+        """Simulations inherit the template in the simulations folder itself."""
+        return FMDL_SIMU_PATH
 
     @property
     def n_lipids(self) -> int:
@@ -125,14 +149,22 @@ class System(MutableMapping, SampleComposition):
         if basis not in ["number", "mass"]:
             msg = "Basis must be 'molar' or 'mass'"
             raise ValueError(msg)
+        if "SOL" not in self["COMPOSITION"]:
+            msg = "Cannot compute hydration for implicit water (system #{}).".format(self["ID"])
+            raise ValueError(msg)
         if basis == "number":
-            if "SOL" not in self["COMPOSITION"]:
-                msg = "Cannot compute hydration for implicit water (system #{}).".format(self["ID"])
-                raise ValueError(msg)
             hyval = self["COMPOSITION"]["SOL"]["COUNT"] / self.n_lipids
         else:  # basis == "mass"
-            msg = "Mass hydration is not implemented yet."
-            raise NotImplementedError(msg)
+            masses: dict[str, float] = {}
+            for k, v in self["COMPOSITION"].items():
+                count = sum(v["COUNT"]) if isinstance(v["COUNT"], list) else v["COUNT"]
+                mol = self._content[k]
+                if k in lipids_set:
+                    molecular_weight = mol.metadata["bioschema_properties"]["molecularWeight"]
+                else:
+                    molecular_weight = mol.metadata["NMRlipids"]["mass"]
+                masses[k] = count * float(molecular_weight)
+            hyval = 100 * masses["SOL"] / sum(masses.values())
         return hyval
 
     def solution_composition(self, basis="molar"):
@@ -146,17 +178,26 @@ class System(MutableMapping, SampleComposition):
             raise ValueError(msg)
         n_water = self["COMPOSITION"].get("SOL")
         comp: dict[str, float] = {}
-        for k, v in self["COMPOSITION"].items():
-            if k in lipids_set or k == "SOL":
-                continue
-            # convert to molar concentration
-            # NOTE: we assume dilute solution. Sometimes not true!
-            comp[k] = v["COUNT"] / n_water["COUNT"] * 55.5
         if basis == "molar":
-            return comp
-        # TODO: solubles doesn't have mass data yet
-        msg = "Mass basis not implemented for solubles."
-        raise NotImplementedError(msg)
+            for k, v in self["COMPOSITION"].items():
+                if k in lipids_set or k == "SOL":
+                    continue
+                # convert to molar concentration
+                # NOTE: we assume dilute solution. Sometimes not true!
+                comp[k] = v["COUNT"] / n_water["COUNT"] * 55.5
+        if basis == "mass":
+            _tot_mass = 0
+            for k, v in self["COMPOSITION"].items():
+                if k in self.solubles:
+                    _mol = self.solubles.get(k)
+                    _cur_mass = v["COUNT"] * _mol.metadata["NMRlipids"]["mass"]
+                    _tot_mass += _cur_mass
+                    comp[k] = _cur_mass
+            _w_mw = solubles_set.get("SOL").metadata["NMRlipids"]["mass"]
+            _tot_mass += self["COMPOSITION"]["SOL"]["COUNT"] * _w_mw
+            for k in comp:  # noqa: PLC0206
+                comp[k] = comp[k] / _tot_mass * 100
+        return comp
 
 
 class SystemsCollection(CollectionSingleton[System]):
@@ -179,7 +220,7 @@ class SystemsCollection(CollectionSingleton[System]):
                 if filename == "README.yaml":
                     ydict = {}
                     try:
-                        with open(filepath) as yaml_file:
+                        with open(filepath, encoding="utf-8") as yaml_file:
                             ydict.update(yaml.load(yaml_file, Loader=yaml.FullLoader))
                     except (FileNotFoundError, PermissionError) as e:
                         sys.stderr.write(f"""
@@ -222,7 +263,7 @@ def print_README(system: str | typing.Mapping) -> None:  # noqa: N802
         readme_path = os.path.join(
             current_folder, "schema_validation", "schema", "simulation_metadata_explanations.yaml"
         )
-        with open(readme_path) as file:
+        with open(readme_path, encoding="utf-8") as file:
             readme_file = yaml.safe_load(file)
     else:
         readme_file = system

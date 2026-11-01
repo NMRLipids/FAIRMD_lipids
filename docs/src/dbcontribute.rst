@@ -20,4 +20,5 @@ Submitted metadata is automatically validated and processed through the reposito
    contrib/addingSimulation.rst
    contrib/addingExpData.md
    contrib/addingMolecule.rst
+   contrib/compositionChallenges.rst
    schemas/moleculesAndMapping.md
