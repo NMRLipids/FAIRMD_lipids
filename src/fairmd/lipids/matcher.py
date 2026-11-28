@@ -13,7 +13,7 @@ from fairmd.lipids.auxiliary import encode_canonical_yaml
 from fairmd.lipids.core import System, SystemsCollection
 from fairmd.lipids.experiment import Experiment, ExperimentCollection
 
-logger = logging.getLogger("__name__")
+logger = logging.getLogger(__name__)
 
 
 class E2SComparator:
@@ -149,8 +149,10 @@ def pair_one_simulation(experiments: ExperimentCollection, simulation: System) -
     """Pair one simulation with experiments and write its README to disk."""
     paired_exps = _find_pairs_for_simulation(experiments, simulation)
     outfile = os.path.join(FMDL_SIMU_PATH, simulation["path"], "README.yaml")
+    readme = simulation.to_readme()
+    readme.pop("path", None)
     with open(outfile, "w", encoding="utf-8") as f:
-        f.write(encode_canonical_yaml(simulation.to_readme()))
+        f.write(encode_canonical_yaml(readme))
     return [[simulation, experiment] for experiment in paired_exps]
 
 
