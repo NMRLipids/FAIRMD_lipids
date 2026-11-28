@@ -85,6 +85,8 @@ most strange points.
    We use water mass % for hydration, i.e., 10 mg in 100 ml water is ``10/(10+100)*100`` (%).
    Experimentators could use whatever - v/w %, lipid:water ratio, or molar concentration. They should
    be converted to water mass %.
+   See :doc:`Composition strategy and challenges <compositionChallenges>` for detailed hydration
+   examples, including both concentrated lamellar samples and diluted suspensions.
 
 #. **Membrane composition**
 
@@ -114,6 +116,9 @@ most strange points.
    experiments, then the amount of cations from lipid salts is small. However, for solid-state NMR
    experiments, lipid concentration is always very high, as well as the abundance of counterions coming
    with them.
+
+   See :doc:`Composition strategy and challenges <compositionChallenges>` for further examples and
+   guidance on determining solution composition and counterion concentrations.
 
 #. **Additional molecules**
 
