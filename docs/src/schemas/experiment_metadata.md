@@ -165,6 +165,7 @@ pH of the system (number or UNKNOWN)
 11. **PH_METHOD**  
 How the pH value is got: measured by pH electrode or indicator paper, measured by NMR, set by buffer.
 
+(reagentsources)=
 12. **REAGENT_SOURCES**  
 Which reagents are used for lipids -- should be specified for every lipid.
 

@@ -57,3 +57,25 @@ Let's say we have 1000 g of water, then lipid mass is ``1000*(6/4)  = 1500 g``. 
 contains ``1500 g * (23/858) = 40 g`` amount of sodium ions that don't belong to membrane phase. The
 mass concentration of Na+ in the solution phase will be ``40 / (40 + 1000) * 100% = 3.8%``. This is
 a lot and can never be ignored. That's why we include it into the metadata.
+
+Isotopes
+--------
+
+Mass and molar composition interconversion is spoiled by the fact that experiments can use
+isotopically labelled atoms. FAIRMD Lipids project doesn't currently support full accounting of
+isotops. If the study uses deuterated or 13C-enriched chemicals, we should (in principle)
+recalculate concentration in the same imaginary sample which is created of same mole amount of same
+chemicals but with natural isotop abundance.
+
+Let's consider the example,
+
+    DPPC/water (1:1) mixtrure was packed into the rotor. 16:0 PC-d62 (Avanti 25582-63-2) was used.
+
+The mass hydration is reported to be 50%, which means that we have 1000 g of lipid for 1000 g of water. DPPC-d62 has
+MW=796 g/mol whereas natural DPPC has mass of 734 g/mol, so the same amount of the natural-isotopic lipid would weight
+``1000 g * 796/734 = 1084 g``. Then, the hydration of natural-isotop analog sample is
+``1000/(1000+1084) * 100% = 48%``. In reality, the hydration cannot be given with this precision,
+so it's not a big deal to set originally given 50% as a value.
+
+We ask contributors to give isotope information in the :ref:`REAGENT_SOURCES <reagentsources>`
+metadata field.
