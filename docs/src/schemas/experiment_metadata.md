@@ -12,7 +12,7 @@
 | DATE | Date when the data was recorded or published |
 | TEMPERATURE | Temperature (K) of the experiment |
 | MEMBRANE_COMPOSITION | Dictionary of molar fractions of membrane phase |
-| SOLUTION_COMPOSITION | Dictionary of ion concentrations in the system |
+| SOLUTION_COMPOSITION | Dictionary of ion concentration in the water phase (in mass %) |
 | ADDITIONAL_MOLECULES| Dictionary of molecules which are not in the databank |
 | TOTAL_HYDRATION | Total hydration of the system (water mass %) |
 | PH | pH of the system |
