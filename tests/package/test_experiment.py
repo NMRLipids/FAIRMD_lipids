@@ -17,14 +17,13 @@ pytestmark = [pytest.mark.min, pytest.mark.nodata]
 
 
 @pytest.fixture
-def mock_op_experiment_path(tmpdir) -> str:
-    """Fixture for a mock order parameter experiment path."""
+def mock_op_exp_oldmeta(tmpdir) -> str:
+    """Fixture for an order parameter experiment using legacy metadata."""
     exp_dir = tmpdir.mkdir("OPExperiment_1")
     readme_content = {
         "MOLAR_FRACTIONS": {"POPC": 0.8, "DPPC": 0.2},
         "TEMPERATURE": 303.15,
-        "ION_CONCENTRATIONS": {"CLA": 0.1},
-        "COUNTER_IONS": {"SOD": "POPC"},
+        "ION_CONCENTRATIONS": {"CLA": 0.1, "SOD": 0.1},
         "TOTAL_HYDRATION": 42.5,
     }
     with open(exp_dir.join("README.yaml"), "w") as f:
@@ -35,6 +34,32 @@ def mock_op_experiment_path(tmpdir) -> str:
         json.dump(data_content, f)
 
     return str(exp_dir)
+
+
+@pytest.fixture
+def mock_op_exp_newmeta(tmpdir) -> str:
+    """Fixture for an order parameter experiment using current metadata."""
+    exp_dir = tmpdir.mkdir("OPExperiment_newmeta")
+    readme_content = {
+        "MEMBRANE_COMPOSITION": {"POPC": 0.8, "DPPC": 0.2},
+        "TEMPERATURE": 303.15,
+        "SOLUTION_COMPOSITION": {"CLA": 0.355, "SOD": 0.23},
+        "TOTAL_HYDRATION": 42.5,
+    }
+    with open(exp_dir.join("README.yaml"), "w") as f:
+        yaml.dump(readme_content, f)
+
+    data_content = {"M_G1_M M_G1H1_M": [[-0.1, 0.02]], "M_G1_M M_G1H2_M": [[-0.12, 0.02]]}
+    with open(exp_dir.join("POPC_OrderParameters.json"), "w") as f:
+        json.dump(data_content, f)
+
+    return str(exp_dir)
+
+
+@pytest.fixture(params=("mock_op_exp_oldmeta", "mock_op_exp_newmeta"))
+def mock_op_exp(request) -> str:
+    """Provide each supported experiment metadata format to shared tests."""
+    return request.getfixturevalue(request.param)
 
 
 @pytest.fixture
@@ -97,30 +122,30 @@ def mock_empty_data_path(tmpdir):
 class TestOPExperiment:
     """Test the OPExperiment class."""
 
-    def test_initialization(self, mock_op_experiment_path):
+    def test_initialization(self, mock_op_exp):
         """Test successful initialization."""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
         check.equal(exp.exp_id, "exp1")
-        check.equal(exp.path, mock_op_experiment_path)
+        check.equal(exp.path, mock_op_exp)
         check.almost_equal(exp.metadata["TEMPERATURE"], 303.15, abs=1e-3)
 
-    def test_data_loading(self, mock_op_experiment_path):
+    def test_data_loading(self, mock_op_exp):
         """Test correct loading of order parameter data."""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
         data = exp.data
         exp.verify_data()
         assert "POPC" in data
         np.testing.assert_allclose(data["POPC"]["M_G1_M M_G1H1_M"], [-0.1, 0.02])
 
-    def test_properties(self, mock_op_experiment_path):
+    def test_properties(self, mock_op_exp):
         """Test properties of OPExperiment"""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
         check.equal(exp.exptype, "OrderParameters")
         check.equal(OPExperiment.target_folder(), "OrderParameters")
 
@@ -128,30 +153,30 @@ class TestOPExperiment:
 class TestExperimentBase:
     """Test base Experiment class functionality through a subclass."""
 
-    def test_get_lipids(self, mock_op_experiment_path):
+    def test_get_lipids(self, mock_op_exp):
         """Test the get_lipids method."""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
-        assert "POPC" in exp.lipids
-        assert "POPE" not in exp.lipids
+        exp = OPExperiment("exp1", mock_op_exp)
+        check.is_in("POPC", exp.lipids)
+        check.is_not_in("POPE", exp.lipids)
 
-    def test_get_ions(self, mock_op_experiment_path):
+    def test_get_ions(self, mock_op_exp):
         """Test the get_ions method."""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
         ions = exp.solubles.keys()
         print(exp.content)
-        assert "SOD" in ions
-        assert "CLA" in ions
-        assert "POT" not in ions
+        check.is_in("SOD", ions)
+        check.is_in("CLA", ions)
+        check.is_not_in("POT", ions)
 
-    def test_membrane_composition(self, mock_op_experiment_path):
+    def test_membrane_composition(self, mock_op_exp):
         """membrane_composition property testing (both bases)"""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
         cmolar = exp.membrane_composition(basis="molar")
         cmass = exp.membrane_composition(basis="mass")
         print(str(cmolar) + "//" + str(cmass), file=sys.stderr)
@@ -172,35 +197,58 @@ class TestExperimentBase:
         dppc_m = exp.lipids.get("DPPC").metadata["bioschema_properties"]["molecularWeight"] * cmolar["DPPC"]
         check.equal(popc_m / (popc_m + dppc_m), cmass["POPC"])
 
-    def test_get_hydration_mass(self, mock_op_experiment_path):
+    def test_get_hydration_mass(self, mock_op_exp):
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
 
         assert exp.get_hydration(basis="mass") == pytest.approx(42.5)
 
-    def test_get_hydration_number(self, mock_op_experiment_path):
+    def test_get_hydration_number(self, mock_op_exp):
         from fairmd.lipids.experiment import OPExperiment
 
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp)
 
-        assert exp.get_hydration() == pytest.approx(30.9968, abs=1e-4)
-        assert exp.get_hydration(basis="number") == pytest.approx(30.9968, abs=1e-4)
+        exp_hydration = exp.get_hydration()
+        exp_hydration_num = exp.get_hydration(basis="number")
+        check.almost_equal(exp_hydration, 31, rel=1e-2)
+        check.almost_equal(exp_hydration_num, exp_hydration, abs=1e-4)
 
-    def test_dunder_methods(self, mock_op_experiment_path):
+    @pytest.mark.parametrize(
+        ("metadata_fixture", "basis", "expected"),
+        [
+            ("mock_op_exp_oldmeta", "molar", {"CLA": 0.1, "SOD": 0.1}),
+            ("mock_op_exp_oldmeta", "mass", {"CLA": 0.354, "SOD": 0.23}),
+            ("mock_op_exp_newmeta", "mass", {"CLA": 0.355, "SOD": 0.23}),
+            ("mock_op_exp_newmeta", "molar", {"CLA": 0.1, "SOD": 0.1}),
+        ],
+    )
+    def test_solution_composition(self, request, metadata_fixture, basis, expected):
+        """Test solution composition for molar and mass bases."""
+        from fairmd.lipids.experiment import OPExperiment
+
+        exp = OPExperiment("exp1", request.getfixturevalue(metadata_fixture))
+        composition = exp.solution_composition(basis=basis)
+
+        check.equal(composition.keys(), expected.keys())
+        for ion, value in expected.items():
+            check.almost_equal(composition[ion], value, rel=1e-2)
+        check.is_true(all(isinstance(value, float) for value in composition.values()))
+
+    def test_dunder_methods(self, mock_op_exp):
         """Test __repr__, __eq__, __hash__, and __getitem__."""
         from fairmd.lipids.experiment import OPExperiment
 
-        exp1 = OPExperiment("exp1", mock_op_experiment_path)
-        exp2 = OPExperiment("exp1", mock_op_experiment_path)
-        exp3 = OPExperiment("exp3", mock_op_experiment_path)
+        exp1 = OPExperiment("exp1", mock_op_exp)
+        exp2 = OPExperiment("exp1", mock_op_exp)
+        exp3 = OPExperiment("exp3", mock_op_exp)
 
-        assert repr(exp1) == "OPExperiment(id='exp1')"
-        assert exp1 == exp2
-        assert exp1 != exp3
-        assert hash(exp1) == hash(exp2)
-        assert hash(exp1) != hash(exp3)
-        assert exp1["TEMPERATURE"] == 303.15
+        check.equal(repr(exp1), "OPExperiment(id='exp1')")
+        check.equal(exp1, exp2)
+        check.not_equal(exp1, exp3)
+        check.equal(hash(exp1), hash(exp2))
+        check.not_equal(hash(exp1), hash(exp3))
+        check.equal(exp1["TEMPERATURE"], 303.15)
 
 
 class TestBadOPExperiment:
@@ -315,13 +363,13 @@ class TestExperimentCollection:
         c2 = ExperimentCollection()
         assert c1 is c2
 
-    def test_add_and_get(self, mock_op_experiment_path):
+    def test_add_and_get(self, mock_op_exp_oldmeta):
         """Test adding and retrieving an experiment."""
         from fairmd.lipids.experiment import ExperimentCollection, OPExperiment
 
         ExperimentCollection.clear_instance()
         collection = ExperimentCollection()
-        exp = OPExperiment("exp1", mock_op_experiment_path)
+        exp = OPExperiment("exp1", mock_op_exp_oldmeta)
         collection.add(exp)
         assert collection.get("exp1") == exp
         assert "exp1" in collection

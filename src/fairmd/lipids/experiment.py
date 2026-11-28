@@ -130,11 +130,17 @@ class Experiment(SampleComposition, MetadataProvider):
     def _initialize_content(self) -> None:
         null_concentration_threshold = 1e-7  # 0.1 uM
         self._content = {}
-        for k in self._stored_metadata["MOLAR_FRACTIONS"]:
+        membrane_composition = self._stored_metadata.get(
+            "MEMBRANE_COMPOSITION", self._stored_metadata.get("MOLAR_FRACTIONS", {})
+        )
+        for k in membrane_composition:
             lip = Lipid(k)
             lip.register_mapping()
             self._content[k] = lip
-        for k, v in self._stored_metadata.get("ION_CONCENTRATIONS", {}).items():
+        solution_composition = self._stored_metadata.get(
+            "SOLUTION_COMPOSITION", self._stored_metadata.get("ION_CONCENTRATIONS", {})
+        )
+        for k, v in solution_composition.items():
             if np.abs(float(v)) < null_concentration_threshold:
                 continue
             self._content[k] = NonLipid(k)
@@ -153,22 +159,31 @@ class Experiment(SampleComposition, MetadataProvider):
                     return 70
                 return 55.5 / float(tlc)
             water_mass_fraction = float(self._stored_metadata["TOTAL_HYDRATION"]) / 100
-            lipid_mass = sum(
+            ions_sum_mass_fraction = sum(list(self.solution_composition(basis="mass").values())) / 100
+            lipid_weighted_mol_mass = sum(
                 fraction * float(self._content[name].metadata["bioschema_properties"]["molecularWeight"])
-                for name, fraction in self._stored_metadata["MOLAR_FRACTIONS"].items()
+                for name, fraction in self.membrane_composition(basis="molar").items()
             )
             water_mass = float(solubles_set.get("SOL").metadata["NMRlipids"]["mass"])
-            return water_mass_fraction / (1 - water_mass_fraction) * lipid_mass / water_mass
+            return (
+                water_mass_fraction
+                * (1 - ions_sum_mass_fraction)
+                / (1 - ions_sum_mass_fraction - water_mass_fraction)
+                * (lipid_weighted_mol_mass / water_mass)
+            )
         msg = "Basis must be 'molar' or 'mass'"
         raise ValueError(msg)
 
     def membrane_composition(self, basis: typing.Literal["molar", "mass"] = "molar") -> dict[str, float]:
+        molar_fractions = self._stored_metadata.get(
+            "MEMBRANE_COMPOSITION", self._stored_metadata.get("MOLAR_FRACTIONS", {})
+        )
         if basis == "molar":
-            return self._stored_metadata["MOLAR_FRACTIONS"]
+            return molar_fractions
         if basis == "mass":
             comp: dict[str, float] = {}
             total_mass = 0.0
-            for k, v in self._stored_metadata["MOLAR_FRACTIONS"].items():
+            for k, v in molar_fractions.items():
                 mol: Lipid = self._content[k]
                 mw = float(mol.metadata["bioschema_properties"]["molecularWeight"])
                 comp[k] = v * mw
@@ -182,19 +197,43 @@ class Experiment(SampleComposition, MetadataProvider):
     def solution_composition(self, basis="molar"):
         if basis == "molar":
             concs = {}
-            _tlc = 55.5 / self.get_hydration("number")
+            # NOTE: if SOLUTION_COMPOSITION is set, we prioretize it
+            if "SOLUTION_COMPOSITION" in self._stored_metadata:
+                # use the dilute-solution approximation (1 L ~= 1000 g), so
+                for k, v in self._stored_metadata["SOLUTION_COMPOSITION"].items():
+                    if k not in self.solubles:
+                        continue
+                    molar_mass = float(self.solubles[k].metadata["NMRlipids"]["mass"])
+                    concs[k] = float(v) * 10 / molar_mass
+                return concs
             for k, v in self._stored_metadata.get("ION_CONCENTRATIONS", {}).items():
                 if k not in self.solubles:
                     continue
                 concs[k] = float(v)
+            # NOTE: COUNTER_IONS is deprecated field and requires deprecated TOTAL_LIPID_CONCENTRATION
             for k, v in self._stored_metadata.get("COUNTER_IONS", {}).items():
                 if k not in concs:
                     concs[k] = 0.0
-                concs[k] += _tlc * self.membrane_composition("molar")[v]
+                if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
+                    _tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                    concs[k] = _tlc * self.membrane_composition("molar")[v]
+                else:
+                    msg = "TOTAL_LIPID_CONCENTRATION is required if deprecated fields are used"
+                    raise ValueError(msg)
             return concs
         if basis == "mass":
-            msg = "Mass basis for solution composition is not implemented yet"
-            raise NotImplementedError(msg)
+            if "SOLUTION_COMPOSITION" in self._stored_metadata:
+                return self._stored_metadata["SOLUTION_COMPOSITION"]
+            if "ION_CONCENTRATIONS" in self._stored_metadata:
+                # use molar metadata and convert to masses using dilute-solution approx
+                molar_composition = self.solution_composition(basis="molar")
+                mass_composition = {}
+                for k, concentration in molar_composition.items():
+                    molar_mass = float(self.solubles[k].metadata["NMRlipids"]["mass"])
+                    mass_composition[k] = float(concentration) * molar_mass / 10
+                return mass_composition
+            msg = "ION_CONCENTRATIONS are required if deprecated fields are used"
+            raise ValueError(msg)
         msg = "Basis must be 'molar' or 'mass' (not implemented yet)"
         raise ValueError(msg)
 
