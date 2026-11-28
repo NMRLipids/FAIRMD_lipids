@@ -5,17 +5,17 @@ Diluted solution approximation
 ------------------------------
 
 For diluted liposome suspensions, solution composition is more or less straightforward to define
-using whatever units. Let's say, it's written in the paper:
+using whatever units. Let's say it is written in the paper:
 
     We used MLV suspension of ~50 mg/ml in 150 mM NaCl solution.
 
 We can clearly determine both mass hydration and mass concentration by using dilute solution
-approximation. The hydration is ``1000/(50+10000) * 100%`` and sodium concentration is around
+approximation. The hydration is ``1000/(50+1000) * 100%`` and sodium concentration is around
 ``25*0.150/1000 * 100%``. The correctness of this assumption depends on how they actually prepare
 solutions. If the authors take 1ml of solution and put there 50mg of lipid, then the hydration is
 calculated absolutely right whereas given concentration is a bit off. If the authors prepare buffer
 by using measuring glass to fill the volume then our sodium mass concentration is a bit off and
-authors value is right. The described example is most like prepared in this way, but we dont know
+authors value is right. The described example is most likely prepared in this way, but we don't know
 for sure how these particular solutions were made. Anyway, if we talk about 50mg/ml and diluted
 buffer solutions, it mostly doesn't matter and diluted solution approximation works very well.
 
@@ -26,17 +26,17 @@ Counterions in diluted solutions
     ...
     We used POPS chloroform solution (Avanti Polar Lipids, A84065).
 
-POPS of this code is a sodium salt. Chloroform flies away when we prepare liposomes. Finally in the solution, we have:
+POPS in this case is a sodium salt. Chloroform flies away when we prepare liposomes. Finally, in the solution, we have:
 
-POPS:Na has mass of 858 g/mol. So, we have 20g/L = 20/858 mol/L = 23 mM of lipid as well as Na+
+POPS:Na has mass of 858 g/mol. So, we have ``20g/L = 20/858 mol/L = 23 mM`` of lipid as well as Na+
 ions. Finally, we have: 23 mM Na+, (0.05%) 100 mM K+ (0.4%), 100 mM Cl- (0.4%). Very often, people
 ignore the number of Na+ in calculation of total ionic strength and it can be done in this
-particular case as KCl is dominating. However, if we had 10 mM KCl it would not be the case anymore.
+particular case because KCl is dominant. However, if we had 10 mM KCl, this would no longer be the case.
 
 Solution subphase in lipid lamellar phase
 -----------------------------------------
 
-When we work with lipid lamellar phase, the biggest problem is to deal with the hydration. Let's say, it's written:
+When we work with a lipid lamellar phase, the biggest problem is dealing with the hydration. Let's say it is written:
 
     POPC/water (1:1) was packed into the rotor.
 
@@ -51,7 +51,7 @@ However, if it's an anionic lipid, this will be a different story. Let's take a 
     centrifuged and stirred (approximately five to six times) until a homogeneous viscous fluid was
     visually observed.
 
-Here the authors report the total mass hydration of 40%. How to find out the solution concentration?
+Here the authors report the total mass hydration as 40%. How do we find the solution concentration?
 
 Let's say we have 1000 g of water, then lipid mass is ``1000*(6/4)  = 1500 g``. This amount of lipid
 contains ``1500 g * (23/858) = 40 g`` amount of sodium ions that don't belong to membrane phase. The
@@ -62,20 +62,21 @@ Isotopes
 --------
 
 Mass and molar composition interconversion is spoiled by the fact that experiments can use
-isotopically labelled atoms. FAIRMD Lipids project doesn't currently support full accounting of
-isotops. If the study uses deuterated or 13C-enriched chemicals, we should (in principle)
-recalculate concentration in the same imaginary sample which is created of same mole amount of same
-chemicals but with natural isotop abundance.
+isotopically labelled atoms. The FAIRMD Lipids project doesn't currently support full accounting of
+isotopes. If the study uses deuterated or 13C-enriched chemicals, we should (in principle)
+recalculate the concentration for the same imaginary sample, which is made from the same molar
+amounts of the same chemicals but with natural isotope abundance.
 
-Let's consider the example,
+Let's consider the example:
 
-    DPPC/water (1:1) mixtrure was packed into the rotor. 16:0 PC-d62 (Avanti 25582-63-2) was used.
+    DPPC/water (1:1) mixture was packed into the rotor. 16:0 PC-d62 (Avanti 25582-63-2) was used.
 
-The mass hydration is reported to be 50%, which means that we have 1000 g of lipid for 1000 g of water. DPPC-d62 has
-MW=796 g/mol whereas natural DPPC has mass of 734 g/mol, so the same amount of the natural-isotopic lipid would weight
-``1000 g * 796/734 = 1084 g``. Then, the hydration of natural-isotop analog sample is
-``1000/(1000+1084) * 100% = 48%``. In reality, the hydration cannot be given with this precision,
-so it's not a big deal to set originally given 50% as a value.
+The mass hydration is reported to be 50%, which means that we have 1000 g of lipid for 1000 g of
+water. DPPC-d62 has MW=796 g/mol whereas natural DPPC has a mass of 734 g/mol, so the same amount of
+the naturally isotopic lipid would weigh ``1000 g * 734/796 = 922 g``. Then, the hydration of the
+natural-isotope analogue sample is ``1000/(1000+922) * 100% = 52%``. In reality, the hydration
+cannot be given with this precision, so it's not a big issue to set the originally reported 50% as
+the value.
 
 We ask contributors to give isotope information in the :ref:`REAGENT_SOURCES <reagentsources>`
 metadata field.
