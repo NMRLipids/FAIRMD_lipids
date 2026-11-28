@@ -233,7 +233,7 @@ class MetadataProvider(ABC):
         return None if resolved is None else copy.deepcopy(resolved)
 
     def to_readme(self) -> dict:
-        """The dict to write to ``README.yaml``: the stored form, with the compact block.
+        """Return the dict to write to ``README.yaml``: the stored form, with the compact block.
 
         Nothing inherited is in it, so writing it back never bakes the kind's
         template into the file. A deep copy: changing it does not change the record.
