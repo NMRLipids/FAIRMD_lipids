@@ -139,7 +139,7 @@ Returns error codes:
     info_yaml = {}
 
     # open input file for reading and writing
-    with open(input_path) as yaml_file:
+    with open(input_path, encoding="utf-8") as yaml_file:
         info_yaml = yaml.load(
             yaml_file,
             Loader=yaml.FullLoader,  # noqa: S506
