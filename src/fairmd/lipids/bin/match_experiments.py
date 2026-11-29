@@ -5,7 +5,7 @@ Match simulations with experiments in the databank.
 Script goes through all simulations and experiments in the databank and finds pairs of simulations
 and experiments that match in composition, temperature and other conditions. The found pairs are
 written into the simulation :ref:`README.yaml <readmesimu>` files and into a log file. If an
-exception is raised in the middle of the process, the updated pairings stays updated up to the point
+exception is raised in the middle of the process, the updated pairings remain updated up to the point
 of the failure.
 
 **Usage:**
