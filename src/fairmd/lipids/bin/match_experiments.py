@@ -2,10 +2,11 @@
 r"""
 Match simulations with experiments in the databank.
 
-Script goes through all simulations and experiments in the databank and finds
-pairs of simulations and experiments that match in composition, temperature and
-other conditions. The found pairs are written into the simulation :ref:`README.yaml <readmesimu>`
-files and into a log file.
+Script goes through all simulations and experiments in the databank and finds pairs of simulations
+and experiments that match in composition, temperature and other conditions. The found pairs are
+written into the simulation :ref:`README.yaml <readmesimu>` files and into a log file. If an
+exception is raised in the middle of the process, the updated pairings stays updated up to the point
+of the failure.
 
 **Usage:**
 
@@ -13,8 +14,7 @@ files and into a log file.
 
     fmdl_match_experiments
 
-No arguments are needed.
-TODO: check if EXPERIMENT section changed and trigger the action!
+No arguments are needed. TODO: check if EXPERIMENT section changed and trigger the action!
 """
 
 from fairmd.lipids.core import initialize_databank
