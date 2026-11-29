@@ -1,6 +1,5 @@
 """Utilities for matching simulations with experiments."""
 
-import logging
 import os
 import warnings
 from copy import copy
@@ -12,8 +11,6 @@ from fairmd.lipids import FMDL_SIMU_PATH, progress
 from fairmd.lipids.auxiliary import encode_canonical_yaml
 from fairmd.lipids.core import System, SystemsCollection
 from fairmd.lipids.experiment import Experiment, ExperimentCollection
-
-logger = logging.getLogger(__name__)
 
 
 class E2SComparator:
@@ -138,7 +135,7 @@ def _find_pairs_for_simulation(experiments: ExperimentCollection, simulation: Sy
 
 
 def pair_all_simulations(experiments: ExperimentCollection, simulations: SystemsCollection) -> list:
-    """Find matching simulation-experiment pairs and update simulations' README data."""
+    """Find matching simulation-experiment pairs and update simulations' README data both in-memory and in-disk."""
     pairs = []
     for simulation in progress(simulations, desc="Simulation"):
         pairs.extend(pair_one_simulation(experiments, simulation))
