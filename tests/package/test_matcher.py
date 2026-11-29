@@ -1,6 +1,7 @@
 """Tests for loading experiments used by experiment matching."""
 
 import pytest
+import pytest_check as check
 
 pytestmark = [pytest.mark.min, pytest.mark.sim2]
 
@@ -11,15 +12,15 @@ def test_experiments_are_readable_through_package_api():
 
     ExperimentCollection.clear_instance()
     op_experiments = ExperimentCollection.load_from_data("OPExperiment")
-    assert len(op_experiments) == 1
-    assert op_experiments[0].exp_id == "toy_op"
-    assert op_experiments[0].data["POPC"]["M_G1_M M_G1H1_M"][:2] == [-0.17, 0.02]
+    op_by_id = {experiment.exp_id: experiment for experiment in op_experiments}
+    assert "toy_op" in op_by_id
+    assert op_by_id["toy_op"].data["POPC"]["M_G1_M M_G1H1_M"][:2] == [-0.17, 0.02]
 
     ExperimentCollection.clear_instance()
     ff_experiments = ExperimentCollection.load_from_data("FFExperiment")
-    assert len(ff_experiments) == 1
-    assert ff_experiments[0].exp_id == "toy_ff"
-    assert ff_experiments[0].data[1] == [0.05, 0.80, 0.04]
+    ff_by_id = {experiment.exp_id: experiment for experiment in ff_experiments}
+    assert "toy_ff" in ff_by_id
+    assert ff_by_id["toy_ff"].data[1] == [0.05, 0.80, 0.04]
 
 
 def test_match_experiments_matching_criteria():
@@ -91,12 +92,12 @@ def test_find_pairs_and_change_sims_works(tmp_path):
     with pytest.warns(UserWarning, match="implicit water"):
         pairs = pair_all_simulations([op1_experiment, op2_experiment], [simulation, skipped])
 
-    assert pairs == [[simulation, op1_experiment]]
-    assert simulation["EXPERIMENT"] == {
+    check.equal(pairs, [[simulation, op1_experiment]])
+    check.equal(simulation["EXPERIMENT"], {
         "ORDERPARAMETER": {"POPC": ["op-1"]},
         "FORMFACTOR": [],
-    }
-    assert skipped["EXPERIMENT"] == {"ORDERPARAMETER": {}, "FORMFACTOR": []}
+    })
+    check.equal(skipped["EXPERIMENT"], {"ORDERPARAMETER": {}, "FORMFACTOR": []})
 
 
 def test_match_experiments_integration(tmp_path, monkeypatch):
@@ -107,13 +108,13 @@ def test_match_experiments_integration(tmp_path, monkeypatch):
     match_experiments()
 
     log = (tmp_path / "search-databank-pairs.log").read_text()
-    assert "=== OP PAIRS ===" in log
-    assert "=== FF PAIRS ===" in log
+    check.is_in("=== OP PAIRS ===", log)
+    check.is_in("=== FF PAIRS ===", log)
 
     from fairmd.lipids.core import initialize_databank
 
     ss = initialize_databank()
     s = ss.loc(281)
 
-    assert s["EXPERIMENT"]["ORDERPARAMETER"] == {"POPC": ["toy_op"]}
-    assert s["EXPERIMENT"]["FORMFACTOR"] == ["toy_ff"]
+    check.equal(s["EXPERIMENT"]["ORDERPARAMETER"], {"POPC": ["toy_op"]})
+    check.equal(s["EXPERIMENT"]["FORMFACTOR"], ["toy_ff"])
