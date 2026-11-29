@@ -93,10 +93,13 @@ def test_find_pairs_and_change_sims_works(tmp_path):
         pairs = pair_all_simulations([op1_experiment, op2_experiment], [simulation, skipped])
 
     check.equal(pairs, [[simulation, op1_experiment]])
-    check.equal(simulation["EXPERIMENT"], {
-        "ORDERPARAMETER": {"POPC": ["op-1"]},
-        "FORMFACTOR": [],
-    })
+    check.equal(
+        simulation["EXPERIMENT"],
+        {
+            "ORDERPARAMETER": {"POPC": ["op-1"]},
+            "FORMFACTOR": [],
+        },
+    )
     check.equal(skipped["EXPERIMENT"], {"ORDERPARAMETER": {}, "FORMFACTOR": []})
 
 
