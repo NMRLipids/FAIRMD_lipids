@@ -203,7 +203,7 @@ class SystemsCollection(CollectionSingleton[System]):
                 if filename == "README.yaml":
                     ydict = {}
                     try:
-                        with open(filepath) as yaml_file:
+                        with open(filepath, encoding="utf-8") as yaml_file:
                             ydict.update(yaml.load(yaml_file, Loader=yaml.FullLoader))
                     except (FileNotFoundError, PermissionError) as e:
                         sys.stderr.write(f"""
@@ -246,7 +246,7 @@ def print_README(system: str | typing.Mapping) -> None:  # noqa: N802
         readme_path = os.path.join(
             current_folder, "schema_validation", "schema", "simulation_metadata_explanations.yaml"
         )
-        with open(readme_path) as file:
+        with open(readme_path, encoding="utf-8") as file:
             readme_file = yaml.safe_load(file)
     else:
         readme_file = system

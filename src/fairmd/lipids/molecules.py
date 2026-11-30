@@ -127,7 +127,7 @@ class Molecule(ABC):
     def _load_mapping_dict(self) -> None:
         """Load mapping dictionary from the registered mapping file."""
         try:
-            with open(self._mapping_fpath) as yaml_file:
+            with open(self._mapping_fpath, encoding="utf-8") as yaml_file:
                 self._mapping_dict = yaml.safe_load(yaml_file)  # yaml.load(yaml_file, Loader=yaml.FullLoader)
         except OSError as e:
             msg = "Error opening mapping-file!"
@@ -262,7 +262,7 @@ class Lipid(Molecule):
         self._metadata = {}
         meta_path = os.path.join(self._get_path(), "metadata.yaml")
         if os.path.isfile(meta_path):
-            with open(meta_path) as yaml_file:
+            with open(meta_path, encoding="utf-8") as yaml_file:
                 self._metadata = yaml.load(yaml_file, Loader=yaml.FullLoader)
         else:
             msg = f"Metadata file not found for {self.name}."
@@ -288,7 +288,7 @@ class Lipid(Molecule):
         """
         naming_path = os.path.join(self._get_path(), "naming.yaml")
         if os.path.isfile(naming_path):
-            with open(naming_path) as yaml_file:
+            with open(naming_path, encoding="utf-8") as yaml_file:
                 _naming_dict = yaml.load(yaml_file, Loader=yaml.FullLoader)
             for unm, record in _naming_dict.items():
                 self._mapping_dict.setdefault(unm, {}).update(record)
