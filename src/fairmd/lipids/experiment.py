@@ -259,7 +259,7 @@ class Experiment(SampleComposition, MetadataProvider):
                 return mass_composition
             msg = "ION_CONCENTRATIONS are required if deprecated fields are used"
             raise ValueError(msg)
-        msg = "Basis must be 'molar' or 'mass' (not implemented yet)"
+        msg = "Basis must be 'molar' or 'mass'"
         raise ValueError(msg)
 
 
