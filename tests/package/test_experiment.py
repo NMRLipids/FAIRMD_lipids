@@ -271,6 +271,11 @@ class TestExperimentBase:
 
         assert composition["SOD"] == pytest.approx(55.5 / 50)
 
+        with pytest.warns(UserWarning, match="full hydration"):
+            mass_composition = exp.solution_composition(basis="mass")
+
+        assert mass_composition["SOD"] == pytest.approx((55.5 / 50) * 23 / 10)
+
     def test_get_hydration_legacy_full_hydration_warning(self, mock_op_exp_legacy_counter_ions):
         """Legacy full-hydration metadata emits a warning when read."""
         from fairmd.lipids.experiment import OPExperiment

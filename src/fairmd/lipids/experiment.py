@@ -243,7 +243,7 @@ class Experiment(SampleComposition, MetadataProvider):
         if basis == "mass":
             if "SOLUTION_COMPOSITION" in self._stored_metadata:
                 return self._stored_metadata["SOLUTION_COMPOSITION"]
-            if "ION_CONCENTRATIONS" in self._stored_metadata:
+            if "ION_CONCENTRATIONS" in self._stored_metadata or "COUNTER_IONS" in self._stored_metadata:
                 # use molar metadata and convert to masses using dilute-solution approx
                 molar_composition = self.solution_composition(basis="molar")
                 mass_composition = {}
