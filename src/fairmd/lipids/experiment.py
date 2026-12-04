@@ -241,12 +241,6 @@ class Experiment(SampleComposition, MetadataProvider):
                     raise ValueError(msg)
             return concs
         if basis == "mass":
-            # A missing solution composition denotes pure water
-            if (
-                "SOLUTION_COMPOSITION" not in self._stored_metadata
-                and "ION_CONCENTRATIONS" not in self._stored_metadata
-            ):
-                return {}
             if "SOLUTION_COMPOSITION" in self._stored_metadata:
                 return self._stored_metadata["SOLUTION_COMPOSITION"]
             if "ION_CONCENTRATIONS" in self._stored_metadata:
@@ -257,8 +251,8 @@ class Experiment(SampleComposition, MetadataProvider):
                     molar_mass = float(self.solubles[k].metadata["NMRlipids"]["mass"])
                     mass_composition[k] = float(concentration) * molar_mass / 10
                 return mass_composition
-            msg = "ION_CONCENTRATIONS are required if deprecated fields are used"
-            raise ValueError(msg)
+            # A missing solution composition denotes pure water
+            return {}
         msg = "Basis must be 'molar' or 'mass'"
         raise ValueError(msg)
 
