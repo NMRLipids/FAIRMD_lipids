@@ -235,6 +235,14 @@ class TestExperimentBase:
             check.almost_equal(composition[ion], value, rel=1e-2)
         check.is_true(all(isinstance(value, float) for value in composition.values()))
 
+    def test_solution_composition_mass_for_pure_water(self, mock_ff_experiment_path):
+        """Pure-water experiments have an empty solution composition."""
+        from fairmd.lipids.experiment import FFExperiment
+
+        exp = FFExperiment("exp1", mock_ff_experiment_path)
+
+        assert exp.solution_composition(basis="mass") == {}
+
     def test_dunder_methods(self, mock_op_exp):
         """Test __repr__, __eq__, __hash__, and __getitem__."""
         from fairmd.lipids.experiment import OPExperiment

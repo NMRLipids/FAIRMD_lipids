@@ -222,6 +222,12 @@ class Experiment(SampleComposition, MetadataProvider):
                     raise ValueError(msg)
             return concs
         if basis == "mass":
+            # A missing solution composition denotes pure water
+            if (
+                "SOLUTION_COMPOSITION" not in self._stored_metadata
+                and "ION_CONCENTRATIONS" not in self._stored_metadata
+            ):
+                return {}
             if "SOLUTION_COMPOSITION" in self._stored_metadata:
                 return self._stored_metadata["SOLUTION_COMPOSITION"]
             if "ION_CONCENTRATIONS" in self._stored_metadata:
