@@ -56,7 +56,7 @@ class Experiment(SampleComposition, MetadataProvider):
         self._metadata = {}
         meta_path = os.path.join(self.path, "README.yaml")
         if os.path.isfile(meta_path):
-            with open(meta_path) as yaml_file:
+            with open(meta_path, encoding="utf-8") as yaml_file:
                 self._metadata = yaml.load(yaml_file, Loader=yaml.FullLoader)
             # remove None entries
             _keys_to_check = list(self._metadata.keys())

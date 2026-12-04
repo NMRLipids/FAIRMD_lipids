@@ -451,8 +451,12 @@ def traj_centering_for_maicos_mda_parallel(
         with mda.Writer(xtccentered, universe.atoms.n_atoms) as W:
             for temp_xtc in chunk_files:
                 u_temp = mda.Universe(topo_path, temp_xtc)
-                for _ts in u_temp.trajectory:
-                    W.write(u_temp.atoms)
+                try:
+                    for _ts in u_temp.trajectory:
+                        W.write(u_temp.atoms)
+                finally:
+                    # Windows does not allow removal of an open trajectory.
+                    u_temp.trajectory.close()
 
         if logger:
             logger.info(f"Parallel centering complete: {xtccentered}")
