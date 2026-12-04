@@ -11,6 +11,7 @@ and :class:`FFExperiment` for form factor data.
 import json
 import os
 import typing
+import warnings
 from abc import abstractmethod
 from typing import Any, Literal
 
@@ -114,6 +115,11 @@ class Experiment(SampleComposition, MetadataProvider):
     def exptype(self) -> str:
         """The type of the experiment."""
 
+    @property
+    @abstractmethod
+    def full_hydration(self) -> float:
+        """Water molecules per lipid used for the legacy full-hydration sentinel."""
+
     @classmethod
     def target_folder(cls) -> str:
         """Get target folder name for the experiment type."""
@@ -156,7 +162,12 @@ class Experiment(SampleComposition, MetadataProvider):
             if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
                 tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
                 if tlc == "full hydration":
-                    return 70
+                    warnings.warn(
+                        "Legacy 'full hydration' metadata is interpreted as "
+                        f"{self.full_hydration} water molecules per lipid.",
+                        stacklevel=2,
+                    )
+                    return self.full_hydration
                 return 55.5 / float(tlc)
             water_mass_fraction = float(self._stored_metadata["TOTAL_HYDRATION"]) / 100
             ions_sum_mass_fraction = sum(list(self.solution_composition(basis="mass").values())) / 100
@@ -215,7 +226,15 @@ class Experiment(SampleComposition, MetadataProvider):
                 if k not in concs:
                     concs[k] = 0.0
                 if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
-                    _tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                    _hydration = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                    if _hydration == "full hydration":
+                        warnings.warn(
+                            "Legacy 'full hydration' metadata is interpreted as "
+                            f"{self.full_hydration} water molecules per lipid.",
+                            stacklevel=2,
+                        )
+                        _hydration = self.full_hydration
+                    _tlc = 55.5 / float(_hydration)
                     concs[k] = _tlc * self.membrane_composition("molar")[v]
                 else:
                     msg = "TOTAL_LIPID_CONCENTRATION is required if deprecated fields are used"
@@ -255,6 +274,11 @@ class OPExperiment(Experiment):
 
     DEFAULT_ERROR = 0.02
     """Default error value to use when it is not provided"""
+
+    @property
+    def full_hydration(self) -> float:
+        """Water molecules per lipid for legacy full-hydration metadata."""
+        return 50
 
     @property
     def data(self) -> dict:
@@ -303,6 +327,12 @@ class FFExperiment(Experiment):
 
     :meth:`verify_data` is not currently implemented for FF.
     """
+
+    @property
+    def full_hydration(self) -> float:
+        """Water molecules per lipid corresponding to 98 mass percent water."""
+        water_mass = float(solubles_set.get("SOL").metadata["NMRlipids"]["mass"])
+        return 0.98 / 0.02 * 700 / water_mass
 
     @property
     def data(self) -> dict:

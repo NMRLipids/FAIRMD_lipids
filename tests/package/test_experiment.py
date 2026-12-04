@@ -83,6 +83,23 @@ def mock_op_bad_experiment_path(tmpdir) -> str:
 
 
 @pytest.fixture
+def mock_op_exp_legacy_counter_ions(tmpdir) -> str:
+    """Fixture for legacy metadata with full hydration and counter-ions."""
+    exp_dir = tmpdir.mkdir("OPExperiment_legacy_counter_ions")
+    readme_content = {
+        "MOLAR_FRACTIONS": {"POPC": 1.0},
+        "TEMPERATURE": 303.15,
+        "TOTAL_HYDRATION": 42.5,
+        "TOTAL_LIPID_CONCENTRATION": "full hydration",
+        "COUNTER_IONS": {"SOD": "POPC"},
+    }
+    with open(exp_dir.join("README.yaml"), "w") as f:
+        yaml.dump(readme_content, f)
+
+    return str(exp_dir)
+
+
+@pytest.fixture
 def mock_ff_experiment_path(tmpdir):
     """Fixture for a mock form factor experiment path."""
     exp_dir = tmpdir.mkdir("FFExperiment_1")
@@ -243,6 +260,28 @@ class TestExperimentBase:
 
         assert exp.solution_composition(basis="mass") == {}
 
+    def test_solution_composition_legacy_counter_ions(self, mock_op_exp_legacy_counter_ions):
+        """Legacy counter-ion metadata supports the full-hydration sentinel."""
+        from fairmd.lipids.experiment import OPExperiment
+
+        exp = OPExperiment("exp1", mock_op_exp_legacy_counter_ions)
+
+        with pytest.warns(UserWarning, match="full hydration"):
+            composition = exp.solution_composition()
+
+        assert composition["SOD"] == pytest.approx(55.5 / 50)
+
+    def test_get_hydration_legacy_full_hydration_warning(self, mock_op_exp_legacy_counter_ions):
+        """Legacy full-hydration metadata emits a warning when read."""
+        from fairmd.lipids.experiment import OPExperiment
+
+        exp = OPExperiment("exp1", mock_op_exp_legacy_counter_ions)
+
+        with pytest.warns(UserWarning, match="full hydration"):
+            hydration = exp.get_hydration()
+
+        assert hydration == 50
+
     def test_dunder_methods(self, mock_op_exp):
         """Test __repr__, __eq__, __hash__, and __getitem__."""
         from fairmd.lipids.experiment import OPExperiment
@@ -314,6 +353,14 @@ class TestFFExperiment:
         exp = FFExperiment("exp2", mock_ff_experiment_path)
         assert exp.exptype == "FormFactors"
         assert FFExperiment.target_folder() == "FormFactors"
+
+    def test_full_hydration(self, mock_ff_experiment_path):
+        """Full hydration corresponds to 98 mass percent water."""
+        from fairmd.lipids.experiment import FFExperiment
+
+        exp = FFExperiment("exp2", mock_ff_experiment_path)
+
+        assert exp.full_hydration == pytest.approx(0.98 / 0.02 * 700 / 18)
 
     def test_empty_data(self, mock_empty_data_path):
         """Test behavior with no data files."""
