@@ -226,15 +226,15 @@ class Experiment(SampleComposition, MetadataProvider):
                 if k not in concs:
                     concs[k] = 0.0
                 if "TOTAL_LIPID_CONCENTRATION" in self._stored_metadata:
-                    _hydration = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
-                    if _hydration == "full hydration":
+                    _tlc = self._stored_metadata["TOTAL_LIPID_CONCENTRATION"]
+                    if _tlc == "full hydration":
                         warnings.warn(
                             "Legacy 'full hydration' metadata is interpreted as "
                             f"{self.full_hydration} water molecules per lipid.",
                             stacklevel=2,
                         )
-                        _hydration = self.full_hydration
-                    _tlc = 55.5 / float(_hydration)
+                        _wpl = self.full_hydration
+                        _tlc = 55.5 / float(_wpl)
                     concs[k] = _tlc * self.membrane_composition("molar")[v]
                 else:
                     msg = "TOTAL_LIPID_CONCENTRATION is required if deprecated fields are used"
