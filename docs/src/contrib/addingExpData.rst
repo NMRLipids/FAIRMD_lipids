@@ -85,6 +85,8 @@ most strange points.
    We use water mass % for hydration, i.e., 10 mg in 100 ml water is ``10/(10+100)*100`` (%).
    Experimentators could use whatever - v/w %, lipid:water ratio, or molar concentration. They should
    be converted to water mass %.
+   See :doc:`Composition strategy and challenges <compositionChallenges>` for detailed hydration
+   examples, including both concentrated lamellar samples and diluted suspensions.
 
 #. **Membrane composition**
 
@@ -102,18 +104,21 @@ most strange points.
 
    .. code-block:: yaml
 
-      REAGENT_SOURCES:
+      SOLUTION_COMPOSITION:
          CLA: 0.53
-         SOD: 0.25
+         SOD: 0.35
 
    Life becomes more complex if you have an anionic lipid. Let’s imagine you have DOPS (sodium salt)
    added to 150 mM sodium chloride solution so that you have 50 mass % lipid. For a 1000 g lipid salt,
    you have 1000 g buffer. Na(DOPS) has MW=810 (g/mol), i.e., mass of Na in this salt is ``23/810*1000=28.4`` (g).
-   So, in total, you have ``3.5 + 28.4`` (g) of Na+, i.e., the total amount of sodium is 3.2% and not 0.53%
+   So, in total, you have ``3.5 + 28.4`` (g) of Na+, i.e., the total amount of sodium is 3.2% and not 0.35%
    like in previous example. If the lipid solution is diluted, which is quite often in SAXS
    experiments, then the amount of cations from lipid salts is small. However, for solid-state NMR
    experiments, lipid concentration is always very high, as well as the abundance of counterions coming
    with them.
+
+   See :doc:`Composition strategy and challenges <compositionChallenges>` for further examples and
+   guidance on determining solution composition and counterion concentrations.
 
 #. **Additional molecules**
 
