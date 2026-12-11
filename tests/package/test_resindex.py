@@ -49,6 +49,7 @@ def make_universe(with_bonds: bool = True) -> mda.Universe:
     u.add_TopologyAttr("name", names)
     u.add_TopologyAttr("resname", resnames)
     u.add_TopologyAttr("resid", np.arange(1, len(resnames) + 1))
+    u.add_TopologyAttr("masses", [1.008 if name.startswith("H") else 12.011 for name in names])
     if with_bonds:
         u.add_TopologyAttr("bonds", bonds)
     u.atoms.positions = np.array(positions)
@@ -98,3 +99,10 @@ def test_find_op_separates_tails_and_lipids():
 
     ops = {op.name: op.avg_std_stem[0] for op in find_OP(DMPC_MAPPING, make_universe(), "DMPC")}
     assert ops == pytest.approx({"M_G1C3_M M_G1C3H1_M": 1.0, "M_G2C3_M M_G2C3H1_M": -0.5})
+
+
+def test_nmrpca_merger_takes_whole_molecules():
+    from fairmd.lipids.analib.analyze_nmrpca import Topology
+
+    lipids = Topology(make_universe(), "DMPC", DMPC_MAPPING).run_merger()
+    assert [list(lipid.names) for lipid in lipids] == [["C12", "C3", "C12"]] * 2
