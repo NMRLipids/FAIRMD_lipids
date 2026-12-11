@@ -91,3 +91,10 @@ def test_check_mapping_requires_resindex_for_repeated_residues(tmp_path, monkeyp
     else:
         with pytest.raises(MoleculeMappingError, match="RESINDEX"):
             lipid.check_mapping(make_universe(), "DMPC")
+
+
+def test_find_op_separates_tails_and_lipids():
+    from fairmd.lipids.analib.databankop import find_OP
+
+    ops = {op.name: op.avg_std_stem[0] for op in find_OP(DMPC_MAPPING, make_universe(), "DMPC")}
+    assert ops == pytest.approx({"M_G1C3_M M_G1C3H1_M": 1.0, "M_G2C3_M M_G2C3H1_M": -0.5})
