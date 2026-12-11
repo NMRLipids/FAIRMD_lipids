@@ -70,16 +70,27 @@ def test_select_molecules_needs_bonds():
         select_molecules(DMPC_MAPPING, make_universe(with_bonds=False))
 
 
-@pytest.mark.parametrize("with_resindex", [True, False])
-def test_check_mapping_requires_resindex_for_repeated_residues(tmp_path, monkeypatch, with_resindex):
+def _no_resindex(mapping: dict) -> None:
+    for record in mapping.values():
+        del record["RESINDEX"]
+
+
+def _alias_atom(mapping: dict) -> None:
+    mapping["M_G1C3H2_M"] = {**mapping["M_G1C3H1_M"]}
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [(None, None), (_no_resindex, "RESINDEX on every atom"), (_alias_atom, "mapped more than once")],
+)
+def test_check_mapping_resindex(tmp_path, monkeypatch, change, error):
     import yaml
 
     from fairmd.lipids.molecules import Lipid, MoleculeMappingError
 
     mapping = {k: {**v} for k, v in DMPC_MAPPING.items()}
-    if not with_resindex:
-        for record in mapping.values():
-            del record["RESINDEX"]
+    if change:
+        change(mapping)
     (tmp_path / "DMPC").mkdir()
     (tmp_path / "DMPC" / "mapping.yaml").write_text(yaml.safe_dump(mapping))
     (tmp_path / "DMPC" / "metadata.yaml").write_text("{}")
@@ -87,10 +98,10 @@ def test_check_mapping_requires_resindex_for_repeated_residues(tmp_path, monkeyp
     lipid = Lipid("DMPC")
     lipid.register_mapping("mapping.yaml")
 
-    if with_resindex:
+    if error is None:
         lipid.check_mapping(make_universe(), "DMPC")
     else:
-        with pytest.raises(MoleculeMappingError, match="RESINDEX"):
+        with pytest.raises(MoleculeMappingError, match=error):
             lipid.check_mapping(make_universe(), "DMPC")
 
 

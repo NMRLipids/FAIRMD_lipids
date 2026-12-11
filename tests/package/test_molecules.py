@@ -126,9 +126,13 @@ def test_check_mapping_amber(toy_mols_w_mapping):
     popc2_fp = os.path.join(os.path.dirname(__file__), "misc_data", "popc2.gro")
     popc1_fp = os.path.join(os.path.dirname(__file__), "misc_data", "popc1.gro")
 
-    u_popc2 = mda.Universe(popc2_fp)  # correct amber
+    u_popc2 = mda.Universe(popc2_fp, to_guess=["bonds"])  # correct amber; RESINDEX needs bonds
 
     toy_popc = toy_mols_w_mapping["popc/amber"]
+
+    # molecules split into residues cannot be found without bonds
+    with check.raises(MoleculeMappingError):
+        toy_popc.check_mapping(mda.Universe(popc2_fp), "POPC")
 
     # correct mapping
     with check.check:

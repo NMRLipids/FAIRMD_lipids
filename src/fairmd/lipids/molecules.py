@@ -130,11 +130,13 @@ class Molecule(ABC):
         :raises MoleculeMappingError: if mapping is inconsistent
         """
         res_set = {v["RESIDUE"] for _, v in self.mapping_dict.items() if v.get("RESIDUE") is not None}
-        if len(res_set) > 1:
-            keys = [(v.get("RESIDUE"), v.get("RESINDEX"), v["ATOMNAME"]) for v in self.mapping_dict.values()]
-            if len(keys) != len(set(keys)):
-                msg = "The same RESIDUE and ATOMNAME are mapped more than once. Add RESINDEX to tell them apart."
-                raise MoleculeMappingError(msg, mol=self)
+        if len(res_set) > 1 and not all("RESINDEX" in v for v in self.mapping_dict.values()):
+            msg = "Molecules split into several residues need RESINDEX on every atom."
+            raise MoleculeMappingError(msg, mol=self)
+        keys = [(v["RESINDEX"], v["ATOMNAME"]) for v in self.mapping_dict.values() if "RESINDEX" in v]
+        if len(keys) != len(set(keys)):
+            msg = "The same RESINDEX and ATOMNAME are mapped more than once."
+            raise MoleculeMappingError(msg, mol=self)
         if has_resindex(self.mapping_dict):
             select_molecules(self.mapping_dict, u)
         res_set.add(name)

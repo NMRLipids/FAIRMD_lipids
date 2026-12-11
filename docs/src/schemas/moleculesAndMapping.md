@@ -56,11 +56,11 @@ M_G1H1_M:
 # ...
 ```
 
-If the same residue appears more than once in a molecule, as the two `MY` tails of Amber DMPC
-(`MY`, `PC`, `MY`), or a residue is shared with another lipid, as `OL` in Amber POPE and POPG,
-`RESIDUE` and `ATOMNAME` are not enough. Then every atom also gets `RESINDEX`, the position of its
-residue in the molecule, counted from 1 in topology order. Molecules are found from the bonds of the
-topology, so these simulations need a topology with bonds (e.g. TPR):
+`RESIDUE` and `ATOMNAME` are not enough when the same residue appears more than once in a molecule,
+as the two `MY` tails of Amber DMPC (`MY`, `PC`, `MY`), or a residue is shared with another lipid, as
+`OL` in Amber POPE and POPG. So every atom of a molecule split into several residues also gets
+`RESINDEX`, the position of its residue in the molecule, counted from 1 in topology order. Molecules
+are found from the bonds of the topology, so these simulations need a topology with bonds (e.g. TPR):
 
 ```yaml
 M_G1C3_M:
