@@ -1,0 +1,93 @@
+"""
+Test RESINDEX: telling apart atoms that share residue and atom names (Amber lipids).
+
+Two DMPC-like molecules [MY, PC, MY] and one DMPG-like molecule [MY, PG, MY].
+The sn-1 C-H bond points along z (S = 1), the sn-2 C-H bond along x (S = -0.5),
+except in the DMPG-like molecule, where both point along y (S = -0.5).
+
+NOTE: globally import of fairmd-lipids is **STRICTLY FORBIDDEN** because it
+      breaks the substitution of global path folders
+"""
+
+import MDAnalysis as mda
+import numpy as np
+import pytest
+
+pytestmark = [pytest.mark.nodata, pytest.mark.min]
+
+DMPC_MAPPING = {
+    "M_G1C3_M": {"ATOMNAME": "C12", "RESIDUE": "MY", "RESINDEX": 1},
+    "M_G1C3H1_M": {"ATOMNAME": "H2R", "RESIDUE": "MY", "RESINDEX": 1},
+    "M_G3_M": {"ATOMNAME": "C3", "RESIDUE": "PC", "RESINDEX": 2},
+    "M_G2C3_M": {"ATOMNAME": "C12", "RESIDUE": "MY", "RESINDEX": 3},
+    "M_G2C3H1_M": {"ATOMNAME": "H2R", "RESIDUE": "MY", "RESINDEX": 3},
+}
+
+
+def make_universe(with_bonds: bool = True) -> mda.Universe:
+    heads = ["PC", "PC", "PG"]
+    resnames = [name for head in heads for name in ("MY", head, "MY")]
+    # atoms per residue: MY -> C12, H2R; head -> C3
+    names, atom_resindex, positions, bonds = [], [], [], []
+    for ires, resname in enumerate(resnames):
+        imol, ipos = divmod(ires, 3)
+        origin = np.array([10.0 * imol, 3.0 * ipos, 0.0])
+        if resname == "MY":
+            ch = {0: [0, 0, 1.0], 2: [1.0, 0, 0]}[ipos] if heads[imol] == "PC" else [0, 1.0, 0]
+            names += ["C12", "H2R"]
+            positions += [origin, origin + ch]
+            atom_resindex += [ires, ires]
+        else:
+            names.append("C3")
+            positions.append(origin)
+            atom_resindex.append(ires)
+    for imol in range(len(heads)):
+        c12_sn1, h_sn1, c3, c12_sn2, h_sn2 = range(5 * imol, 5 * imol + 5)
+        bonds += [(c12_sn1, h_sn1), (c12_sn1, c3), (c3, c12_sn2), (c12_sn2, h_sn2)]
+
+    u = mda.Universe.empty(len(names), n_residues=len(resnames), atom_resindex=atom_resindex, trajectory=True)
+    u.add_TopologyAttr("name", names)
+    u.add_TopologyAttr("resname", resnames)
+    u.add_TopologyAttr("resid", np.arange(1, len(resnames) + 1))
+    if with_bonds:
+        u.add_TopologyAttr("bonds", bonds)
+    u.atoms.positions = np.array(positions)
+    return u
+
+
+def test_select_molecules_matches_residue_order():
+    from fairmd.lipids.molecules import select_molecules
+
+    molecules = select_molecules(DMPC_MAPPING, make_universe())
+    assert [list(m.residues.resnames) for m in molecules] == [["MY", "PC", "MY"]] * 2
+
+
+def test_select_molecules_needs_bonds():
+    from fairmd.lipids.molecules import MoleculeMappingError, select_molecules
+
+    with pytest.raises(MoleculeMappingError, match="bonds"):
+        select_molecules(DMPC_MAPPING, make_universe(with_bonds=False))
+
+
+@pytest.mark.parametrize("with_resindex", [True, False])
+def test_check_mapping_requires_resindex_for_repeated_residues(tmp_path, monkeypatch, with_resindex):
+    import yaml
+
+    from fairmd.lipids.molecules import Lipid, MoleculeMappingError
+
+    mapping = {k: {**v} for k, v in DMPC_MAPPING.items()}
+    if not with_resindex:
+        for record in mapping.values():
+            del record["RESINDEX"]
+    (tmp_path / "DMPC").mkdir()
+    (tmp_path / "DMPC" / "mapping.yaml").write_text(yaml.safe_dump(mapping))
+    (tmp_path / "DMPC" / "metadata.yaml").write_text("{}")
+    monkeypatch.setattr(Lipid, "_lipids_dir", str(tmp_path))
+    lipid = Lipid("DMPC")
+    lipid.register_mapping("mapping.yaml")
+
+    if with_resindex:
+        lipid.check_mapping(make_universe(), "DMPC")
+    else:
+        with pytest.raises(MoleculeMappingError, match="RESINDEX"):
+            lipid.check_mapping(make_universe(), "DMPC")
