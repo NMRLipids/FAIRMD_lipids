@@ -51,6 +51,35 @@ class MoleculeMappingError(MoleculeError):
         super().__init__(msg, mol=mol)
 
 
+def has_resindex(mapping_dict: dict) -> bool:
+    """Whether the mapping locates atoms by their residue's position in the molecule (RESINDEX)."""
+    return any("RESINDEX" in v for v in mapping_dict.values())
+
+
+def select_molecules(mapping_dict: dict, u: mda.Universe) -> list[mda.AtomGroup]:
+    """Return the molecules of ``u`` whose residues follow the RESINDEX order of the mapping.
+
+    Residue names alone cannot tell apart two tails named alike (OL/OL in DOPC), nor the same
+    tail residue in different lipids (OL in POPE and POPG). Molecules are bonded fragments,
+    so the topology must contain bonds.
+
+    :raises MoleculeMappingError: if the topology has no bonds or no molecule matches.
+    """
+    positions = {v["RESINDEX"]: v["RESIDUE"] for v in mapping_dict.values() if "RESINDEX" in v}
+    sequence = [positions.get(i) for i in range(1, max(positions) + 1)]
+    candidates = u.select_atoms("resname " + " ".join(set(positions.values())))
+    try:
+        fragments = candidates.fragments
+    except mda.exceptions.NoDataError as e:
+        msg = "Mappings with RESINDEX need a topology with bonds (e.g. TPR)."
+        raise MoleculeMappingError(msg) from e
+    molecules = [f for f in fragments if list(f.residues.resnames) == sequence]
+    if not molecules:
+        msg = f"No molecule with residues {sequence} (ordered by RESINDEX) found in the topology."
+        raise MoleculeMappingError(msg)
+    return molecules
+
+
 class Molecule(ABC):
     """
     Abstract base class representing a molecule and its related operations.
@@ -101,6 +130,15 @@ class Molecule(ABC):
         :raises MoleculeMappingError: if mapping is inconsistent
         """
         res_set = {v["RESIDUE"] for _, v in self.mapping_dict.items() if v.get("RESIDUE") is not None}
+        if len(res_set) > 1 and not all("RESINDEX" in v for v in self.mapping_dict.values()):
+            msg = "Molecules split into several residues need RESINDEX on every atom."
+            raise MoleculeMappingError(msg, mol=self)
+        keys = [(v["RESINDEX"], v["ATOMNAME"]) for v in self.mapping_dict.values() if "RESINDEX" in v]
+        if len(keys) != len(set(keys)):
+            msg = "The same RESINDEX and ATOMNAME are mapped more than once."
+            raise MoleculeMappingError(msg, mol=self)
+        if has_resindex(self.mapping_dict):
+            select_molecules(self.mapping_dict, u)
         res_set.add(name)
         res_atoms = u.select_atoms("resname " + " ".join(res_set))
         for a in res_atoms:

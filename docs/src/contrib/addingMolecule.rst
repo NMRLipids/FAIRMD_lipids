@@ -80,11 +80,12 @@ naming convention is the same between different force fields, you can use more g
 .. warning::
 
    Every atom must be uniquely identifiable by its simulation-specific ``ATOMNAME`` and ``RESIDUE``
-   combination. This requirement is especially important for mappings used with lipid force fields
-   that split a molecule into several residues. If a new molecule is added, and it has atoms with
-   identical names, we don't accept this molecule and this simulation into the databank. We require
-   in this case that the names are changed in the topology file, the file is reuploaded, and the
-   system is resubmitted.
+   combination. If a molecule is split into several residues, add ``RESINDEX`` to every atom: the
+   position of its residue in the molecule, counted from 1 in topology order. This tells apart a
+   residue that appears twice (e.g. the two ``OL`` tails of Amber DOPC) and a residue shared with
+   another lipid (e.g. ``OL`` in Amber POPE and POPG). Such simulations must be uploaded with a
+   topology that contains bonds (e.g. TPR). Otherwise, if a molecule has atoms with identical
+   names, we don't accept this molecule and this simulation into the databank.
 
 Specific cases:
 - TODO: mapping for UA

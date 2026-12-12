@@ -13,6 +13,7 @@ import MDAnalysis as mda
 import numpy as np
 
 from fairmd.lipids import progress
+from fairmd.lipids.molecules import has_resindex, select_molecules
 
 # Maximum bond length for a C-H bond to be considered reasonable.
 bond_len_max = 1.5  # in Angstrom
@@ -34,6 +35,7 @@ class _OrderParameter:
         atom_name_b: str,
         univ_atom_name_a: str,
         univ_atom_name_b: str,
+        resindex: int | None = None,
     ) -> None:
         """Initialize the OrderParameter object.
 
@@ -44,6 +46,7 @@ class _OrderParameter:
         :param atom_name_b: Name of the second atom in the topology.
         :param univ_atom_name_a: Generic/mapping name for atom A.
         :param univ_atom_name_b: Generic/mapping name for atom B.
+        :param resindex: Position of the residue in the molecule (RESINDEX), if the mapping gives it.
         :raises RuntimeError: If any of the provided names are empty strings.
         """
         self.resname = resname
@@ -65,6 +68,7 @@ class _OrderParameter:
                 msg = f"Provided value for '{field_name}' is not a string: {field_value}. "
                 raise TypeError(msg)
 
+        self.resindex = resindex
         self._avg = None
         self._std = None
         self._stem = None
@@ -92,6 +96,7 @@ class _OrderParameter:
 def _read_trajs_calc_OPs(  # noqa: N802
     op_obj_list: list[_OrderParameter],
     universe: mda.Universe,
+    molecules: list[mda.AtomGroup] | None = None,
 ) -> None:
     """Read a Universe trajectory and calculate Order Parameters ("S").
 
@@ -101,6 +106,7 @@ def _read_trajs_calc_OPs(  # noqa: N802
 
     :param op_obj_list: A list of _OrderParameter objects to be processed.
     :param universe: MDAnalysis Universe containing topology and trajectory.
+    :param molecules: Molecules of the lipid, needed by OPs with a RESINDEX.
     """
     # --- 1. Setup Universe and Atom Selections ---
     mol = universe
@@ -108,7 +114,12 @@ def _read_trajs_calc_OPs(  # noqa: N802
 
     for i, op in enumerate(op_obj_list):
         sel_str = f"resname {op.resname} and name {op.aname_a} {op.aname_b}"
-        selection_by_residue = mol.select_atoms(sel_str).split("residue")
+        if op.resindex is None:
+            selection_by_residue = mol.select_atoms(sel_str).split("residue")
+        else:
+            selection_by_residue = [
+                m.residues[op.resindex - 1].atoms.select_atoms(f"name {op.aname_a} {op.aname_b}") for m in molecules
+            ]
 
         if not selection_by_residue:
             warnings.warn(
@@ -230,6 +241,7 @@ def _parse_op_input(mapping_dict: dict, lipid_resname: str) -> list[_OrderParame
     atom_c = []
     atom_h = []
     resname = lipid_resname
+    resindex = None
 
     # Regex to identify carbon and hydrogen atoms from mapping keys
     regexp_h = re.compile(r"M_([A-Z0-9]*C[0-9]*|G[0-9]*|C[0-9]*)H[0-9]*_M")
@@ -243,6 +255,7 @@ def _parse_op_input(mapping_dict: dict, lipid_resname: str) -> list[_OrderParame
             atom_c = [mapping_key, value["ATOMNAME"]]
             # Use residue name from mapping if available, otherwise use default
             resname = value.get("RESIDUE", lipid_resname)
+            resindex = value.get("RESINDEX")
             atom_h = []  # Reset hydrogen atom
         elif regexp_h.search(mapping_key):
             atom_h = [mapping_key, value["ATOMNAME"]]
@@ -259,7 +272,7 @@ def _parse_op_input(mapping_dict: dict, lipid_resname: str) -> list[_OrderParame
 
         # If both a carbon and a hydrogen have been found, create the pair
         if atom_h and atom_c:
-            op = _OrderParameter(resname, atom_c[1], atom_h[1], atom_c[0], atom_h[0])
+            op = _OrderParameter(resname, atom_c[1], atom_h[1], atom_c[0], atom_h[0], resindex)
             opvals.append(op)
             # Important: Reset hydrogen to look for the next one for the same carbon
             atom_h = []
@@ -281,5 +294,6 @@ def find_OP(  # noqa: N802
     :return: A list of _OrderParameter instances with calculated data.
     """
     op_pairs = _parse_op_input(mdict, lipid_name)
-    _read_trajs_calc_OPs(op_pairs, universe)
+    molecules = select_molecules(mdict, universe) if has_resindex(mdict) else None
+    _read_trajs_calc_OPs(op_pairs, universe, molecules)
     return op_pairs
