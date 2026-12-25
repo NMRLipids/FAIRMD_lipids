@@ -55,6 +55,11 @@ def _get_hydration_nan(s: System) -> float:
     return hy
 
 
+def _sort_by_quality(df: pd.DataFrame, column: str) -> pd.DataFrame:
+    """Return ``df`` sorted from best to worst ``column``, with equal scores ordered by ID."""
+    return df.sort_values(by=[column, "ID"], ascending=[False, True])
+
+
 def make_ranking() -> None:
     """Make ranking CSV tables."""
     ss = initialize_databank()
@@ -84,13 +89,13 @@ def make_ranking() -> None:
 
     # FF ranking
     qff_df = df[~df["Q_FF"].isna()]
-    qff_sorted_df = qff_df.sort_values(by="Q_FF", ascending=False)
+    qff_sorted_df = _sort_by_quality(qff_df, "Q_FF")
     fn = os.path.join(FMDL_DATA_PATH, "Ranking", "FF_ranking.csv")
     qff_sorted_df.to_csv(fn, index=False)
 
     # OP ranking
     qff_df = df[~df["Q_OP"].isna()]
-    qff_sorted_df = qff_df.sort_values(by="Q_OP", ascending=False)
+    qff_sorted_df = _sort_by_quality(qff_df, "Q_OP")
     fn = os.path.join(FMDL_DATA_PATH, "Ranking", "OP_ranking.csv")
     qff_sorted_df.to_csv(fn, index=False)
 
@@ -130,7 +135,7 @@ def make_ranking() -> None:
         df = pd.DataFrame(dataframe)
         df.columns = ["ID", "FF", "composition", "T", "Hydration", "Q_FF", "Q_OP", "Q_OP_tails", "Q_OP_heads"]
         q_df = df[~df["Q_OP"].isna()]
-        q_sorted_df = q_df.sort_values(by="Q_OP", ascending=False)
+        q_sorted_df = _sort_by_quality(q_df, "Q_OP")
         fn = os.path.join(FMDL_DATA_PATH, "Ranking", f"{lipid_name}_ranking.csv")
         q_sorted_df.to_csv(fn, index=False)
 
