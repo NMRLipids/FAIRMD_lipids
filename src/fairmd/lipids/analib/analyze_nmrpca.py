@@ -53,7 +53,7 @@ from fairmd.lipids import FMDL_SIMU_PATH
 from fairmd.lipids.api import lipids_set
 from fairmd.lipids.auxiliary.mollib import get_tails_of_lipid
 from fairmd.lipids.core import System
-from fairmd.lipids.molecules import Lipid
+from fairmd.lipids.molecules import Lipid, has_resindex, select_molecules
 from fairmd.lipids.schema_validation.engines import get_struc_top_traj_fnames
 
 # suppress some MDAnalysis warnings issued from mda.analysis.align
@@ -321,9 +321,12 @@ class Topology:
         # How can we end up here?
         return None
 
-    def run_merger(self) -> tuple[list, list, list]:
+    def run_merger(self) -> list[mda.AtomGroup]:
         """
-        Find lipid tails that correspond to a particular head-group.
+        Find the heavy atoms of each lipid, which Amber splits into head and tail residues.
+
+        With RESINDEX in the mapping, lipids are taken as whole bonded molecules.
+        Otherwise tails are found by proximity to a particular head-group.
 
         NOTE: currently there are only lipids with 2 different tails available in
         databank: e.g. POPC or POPG. This leads to different names of tails. This
@@ -332,6 +335,10 @@ class Topology:
 
         TODO: get the correspondence from structure
         """
+        if has_resindex(self.mapping):
+            return [
+                m.select_atoms("not name H* and prop mass > 0.8") for m in select_molecules(self.mapping, self.traj)
+            ]
         resnames = self.get_lipid_resnames()
         resname_dict = self.assign_resnames(resnames)
         head_residues = [
@@ -356,7 +363,7 @@ class Topology:
                 "and not name H*)",
             ).residues
         ]
-        return head_residues, sn_1_residues, sn_2_residues
+        return [h + sn1 + sn2 for h, sn1, sn2 in zip(head_residues, sn_1_residues, sn_2_residues, strict=False)]
 
 
 class Concatenator:
@@ -382,12 +389,9 @@ class Concatenator:
         self.lipid_resname = lipid_resname
 
         if self.topology.is_merge_needed():
-            self.headlist, self.tail1list, self.tail2list = self.topology.run_merger()
-            # TODO: raise if length of 3 lists is not equal
+            self.lipid_atoms = self.topology.run_merger()
         else:
-            self.headlist = None
-            self.tail1list = None
-            self.tail2list = None
+            self.lipid_atoms = None
 
     def concatenate_traj(self) -> tuple[mda.Universe, int, int]:
         """
@@ -447,15 +451,9 @@ class Concatenator:
         traj = self.traj.trajectory
         n_frames = len(traj)
 
-        heavy_atoms_topology = self.headlist[0] + self.tail1list[0] + self.tail2list[0]
-
-        for head, sn1, sn2 in zip(
-            self.headlist[1:],
-            self.tail1list[1:],
-            self.tail2list[1:],
-            strict=False,
-        ):
-            heavy_atoms_topology = heavy_atoms_topology.union(head + sn1 + sn2)
+        heavy_atoms_topology = self.lipid_atoms[0]
+        for lipid in self.lipid_atoms[1:]:
+            heavy_atoms_topology = heavy_atoms_topology.union(lipid)
 
         n_atoms_lipid = len(self.topology.atom_names())
 
