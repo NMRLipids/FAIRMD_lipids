@@ -78,6 +78,9 @@ class System(MutableMapping, SampleComposition, MetadataProvider):
     def readme(self) -> dict:
         """Get the README dictionary of the system, its Bioschemas block resolved.
 
+        .. deprecated::
+           Use :attr:`metadata` instead.
+
         The same as :attr:`metadata`: read-only at its top level, so set a value
         with ``system[key] = value``. To write the README back, use
         :meth:`to_readme`, which keeps the block compact.
