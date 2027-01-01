@@ -64,7 +64,8 @@ class FakeSample(dict):
         assert basis == "molar"
         return {"water": 1.0}
 
-    def get_hydration(self):
+    def get_hydration(self, basis: str):
+        assert basis == "mass"
         return 10.0
 
 
