@@ -12,8 +12,8 @@ generated files out of the repository root:
 
 The generated files are ``exp-op-dataset.h5``, ``sims-op-dataset.h5`` and
 ``atomic-opq-dataset.h5``. Developer workflow tests live in
-:file:`tests/develop/test_dataset_publishing.py` and can be run with:
+:file:`tests/develop/test_opdataset_publishing.py` and can be run with:
 
 .. code-block:: bash
 
-   pytest tests/develop/test_dataset_publishing.py
+   pytest tests/develop/test_opdataset_publishing.py
