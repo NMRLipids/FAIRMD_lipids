@@ -131,6 +131,12 @@ More detailed instructions are coming soon.
    curation/curatingExperiment
    curation/curatingSimulation
 
+.. toctree::
+   :maxdepth: 3
+   :caption: Data workflows
+
+   wfhelpers/datasetpublishing
+
 Indices and tables
 ==================
 
